@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador 3D — Esfera de Partículas Antigravidade</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #050508;
+            color: #e2e8f0;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+        }
+
+        /* ===== Sidebar Controls ===== */
+        #controls {
+            width: 320px;
+            min-width: 320px;
+            background: linear-gradient(180deg, #0a0c14 0%, #080a12 100%);
+            border-right: 1px solid rgba(6, 182, 212, 0.1);
+            padding: 28px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            overflow-y: auto;
+            z-index: 10;
+        }
+
+        #controls::-webkit-scrollbar { width: 4px; }
+        #controls::-webkit-scrollbar-track { background: transparent; }
+        #controls::-webkit-scrollbar-thumb { background: rgba(6, 182, 212, 0.2); border-radius: 2px; }
+
+        .sidebar-header {
+            margin-bottom: 16px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+        }
+
+        .sidebar-header h1 {
+            font-size: 1.1rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, #06b6d4, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 6px;
+        }
+
+        .sidebar-header p {
+            font-size: 0.72rem;
+            color: #64748b;
+            line-height: 1.5;
+        }
+
+        .control-group {
+            padding: 14px 16px;
+            background: rgba(15, 23, 42, 0.5);
+            border: 1px solid rgba(148, 163, 184, 0.06);
+            border-radius: 12px;
+            transition: border-color 0.3s ease;
+        }
+
+        .control-group:hover {
+            border-color: rgba(6, 182, 212, 0.15);
+        }
+
+        .control-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .control-label span:first-child {
+            font-size: 0.78rem;
+            font-weight: 500;
+            color: #cbd5e1;
+        }
+
+        .control-value {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #06b6d4;
+            background: rgba(6, 182, 212, 0.1);
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-variant-numeric: tabular-nums;
+            min-width: 48px;
+            text-align: center;
+        }
+
+        /* Custom Range Slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            background: rgba(30, 41, 59, 0.8);
+            border-radius: 3px;
+            outline: none;
+            cursor: pointer;
+            position: relative;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #06b6d4, #0891b2);
+            box-shadow: 0 0 12px rgba(6, 182, 212, 0.4), 0 2px 6px rgba(0, 0, 0, 0.3);
+            cursor: pointer;
+            transition: box-shadow 0.2s ease, transform 0.2s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            box-shadow: 0 0 20px rgba(6, 182, 212, 0.6), 0 2px 8px rgba(0, 0, 0, 0.4);
+            transform: scale(1.1);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #06b6d4, #0891b2);
+            box-shadow: 0 0 12px rgba(6, 182, 212, 0.4), 0 2px 6px rgba(0, 0, 0, 0.3);
+            border: none;
+            cursor: pointer;
+        }
+
+        /* Stats Section */
+        .stats-section {
+            margin-top: auto;
+            padding-top: 16px;
+            border-top: 1px solid rgba(148, 163, 184, 0.06);
+        }
+
+        .stats-title {
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: #475569;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 0;
+        }
+
+        .stat-label {
+            font-size: 0.72rem;
+            color: #64748b;
+        }
+
+        .stat-value {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #94a3b8;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Preset Buttons */
+        .presets {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-top: 8px;
+        }
+
+        .preset-btn {
+            flex: 1;
+            min-width: calc(50% - 3px);
+            padding: 8px 12px;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(148, 163, 184, 0.08);
+            border-radius: 8px;
+            color: #94a3b8;
+            font-size: 0.7rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            font-family: 'Inter', sans-serif;
+            text-align: center;
+        }
+
+        .preset-btn:hover {
+            background: rgba(6, 182, 212, 0.1);
+            border-color: rgba(6, 182, 212, 0.25);
+            color: #06b6d4;
+        }
+
+        /* Canvas Container */
+        #canvas-container {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        /* FPS Counter */
+        #fps-display {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            font-size: 0.68rem;
+            font-weight: 600;
+            color: rgba(6, 182, 212, 0.5);
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 0.05em;
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        /* Hint overlay */
+        #hint {
+            position: absolute;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.7rem;
+            color: rgba(148, 163, 184, 0.3);
+            pointer-events: none;
+            z-index: 5;
+            transition: opacity 1.5s ease;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            #controls {
+                width: 100%;
+                min-width: unset;
+                max-height: 40vh;
+                border-right: none;
+                border-bottom: 1px solid rgba(6, 182, 212, 0.1);
+                padding: 16px;
+            }
+            #canvas-container { flex: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Controls -->
+    <div id="controls">
+        <div class="sidebar-header">
+            <h1>⚛ Esfera Antigravidade</h1>
+            <p>Simulador 3D de partículas com flutuação em gravidade zero e efeito de dispersão caótica.</p>
+        </div>
+
+        <!-- Particle Count -->
+        <div class="control-group">
+            <div class="control-label">
+                <span>Quantidade de Partículas</span>
+                <span class="control-value" id="val-count">2000</span>
+            </div>
+            <input type="range" id="ctrl-count" min="100" max="4000" value="2000" step="50">
+        </div>
+
+        <!-- Sphere Radius -->
+        <div class="control-group">
+            <div class="control-label">
+                <span>Raio da Esfera</span>
+                <span class="control-value" id="val-radius">5.0</span>
+            </div>
+            <input type="range" id="ctrl-radius" min="2" max="10" value="5" step="0.1">
+        </div>
+
+        <!-- Float Speed -->
+        <div class="control-group">
+            <div class="control-label">
+                <span>Velocidade de Flutuação</span>
+                <span class="control-value" id="val-speed">0.50</span>
+            </div>
+            <input type="range" id="ctrl-speed" min="0.1" max="3" value="0.5" step="0.05">
+        </div>
+
+        <!-- Antigravity Force -->
+        <div class="control-group">
+            <div class="control-label">
+                <span>Força Antigravidade (Repulsão)</span>
+                <span class="control-value" id="val-force">1.00</span>
+            </div>
+            <input type="range" id="ctrl-force" min="0" max="5" value="1" step="0.1">
+        </div>
+
+        <!-- Presets -->
+        <div class="control-group">
+            <div class="control-label">
+                <span>Presets Rápidos</span>
+            </div>
+            <div class="presets">
+                <button class="preset-btn" onclick="applyPreset('calm')">🌙 Calmaria</button>
+                <button class="preset-btn" onclick="applyPreset('storm')">⚡ Tempestade</button>
+                <button class="preset-btn" onclick="applyPreset('nebula')">🌌 Nebulosa</button>
+                <button class="preset-btn" onclick="applyPreset('pulse')">💫 Pulsação</button>
+            </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-section">
+            <div class="stats-title">Estatísticas em Tempo Real</div>
+            <div class="stat-row">
+                <span class="stat-label">FPS</span>
+                <span class="stat-value" id="stat-fps">60</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Partículas Ativas</span>
+                <span class="stat-value" id="stat-particles">2000</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Tempo de Simulação</span>
+                <span class="stat-value" id="stat-time">0:00</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3D Canvas -->
+    <div id="canvas-container">
+        <div id="fps-display">-- FPS</div>
+        <div id="hint">Clique e arraste para rotacionar • Scroll para zoom</div>
+    </div>
+
+    <!-- Three.js & Dependencies -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+        }
+    }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+        // =============================
+        //  CONFIGURATION
+        // =============================
+        const config = {
+            particleCount: 2000,
+            sphereRadius: 5,
+            floatSpeed: 0.5,
+            antiGravityForce: 1,
+        };
+
+        // =============================
+        //  SCENE SETUP
+        // =============================
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050508);
+        scene.fog = new THREE.FogExp2(0x050508, 0.015);
+
+        const camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 200);
+        camera.position.set(0, 2, 14);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.2;
+        container.appendChild(renderer.domElement);
+
+        // =============================
+        //  ORBIT CONTROLS
+        // =============================
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.enablePan = false;
+        controls.minDistance = 3;
+        controls.maxDistance = 50;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.4;
+
+        // =============================
+        //  POST-PROCESSING (BLOOM)
+        // =============================
+        const composer = new EffectComposer(renderer);
+        composer.addPass(new RenderPass(scene, camera));
+
+        const bloomPass = new UnrealBloomPass(
+            new THREE.Vector2(container.clientWidth, container.clientHeight),
+            1.5,   // strength
+            0.4,   // radius
+            0.85   // threshold
+        );
+        composer.addPass(bloomPass);
+
+        // =============================
+        //  PARTICLE SYSTEM
+        // =============================
+        let particleSystem = null;
+        let basePositions = null;  // Original Fibonacci positions
+        let particleSeeds = null;  // Random seeds per particle for organic motion
+
+        // Disc-shaped point texture
+        function createParticleTexture() {
+            const size = 64;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+
+            const gradient = ctx.createRadialGradient(size/2, size/2, 0, size/2, size/2, size/2);
+            gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+            gradient.addColorStop(0.2, 'rgba(6, 220, 240, 0.9)');
+            gradient.addColorStop(0.5, 'rgba(6, 182, 212, 0.4)');
+            gradient.addColorStop(1, 'rgba(6, 182, 212, 0)');
+
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, size, size);
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        const particleTexture = createParticleTexture();
+
+        function generateFibonacciSphere(count, radius) {
+            const positions = new Float32Array(count * 3);
+            const goldenRatio = (1 + Math.sqrt(5)) / 2;
+
+            for (let i = 0; i < count; i++) {
+                const theta = 2 * Math.PI * i / goldenRatio;
+                const phi = Math.acos(1 - 2 * (i + 0.5) / count);
+
+                positions[i * 3]     = radius * Math.sin(phi) * Math.cos(theta);
+                positions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+                positions[i * 3 + 2] = radius * Math.cos(phi);
+            }
+
+            return positions;
+        }
+
+        function createParticles() {
+            // Cleanup old system
+            if (particleSystem) {
+                scene.remove(particleSystem);
+                particleSystem.geometry.dispose();
+                particleSystem.material.dispose();
+            }
+
+            const count = config.particleCount;
+            const radius = config.sphereRadius;
+
+            // Generate base positions using Fibonacci sphere
+            basePositions = generateFibonacciSphere(count, radius);
+
+            // Random seeds for organic motion
+            particleSeeds = new Float32Array(count * 4);
+            for (let i = 0; i < count * 4; i++) {
+                particleSeeds[i] = Math.random() * Math.PI * 2;
+            }
+
+            // Create geometry
+            const geometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(basePositions.length);
+            positions.set(basePositions);
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+            // Per-particle color with slight variation
+            const colors = new Float32Array(count * 3);
+            for (let i = 0; i < count; i++) {
+                const hue = 0.5 + (Math.random() - 0.5) * 0.08; // Cyan range
+                const sat = 0.7 + Math.random() * 0.3;
+                const lum = 0.6 + Math.random() * 0.4;
+                const color = new THREE.Color().setHSL(hue, sat, lum);
+                colors[i * 3]     = color.r;
+                colors[i * 3 + 1] = color.g;
+                colors[i * 3 + 2] = color.b;
+            }
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            // Per-particle size variation
+            const sizes = new Float32Array(count);
+            for (let i = 0; i < count; i++) {
+                sizes[i] = 0.03 + Math.random() * 0.06;
+            }
+            geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+
+            // Material
+            const material = new THREE.PointsMaterial({
+                size: 0.12,
+                sizeAttenuation: true,
+                map: particleTexture,
+                transparent: true,
+                opacity: 0.9,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                vertexColors: true,
+            });
+
+            particleSystem = new THREE.Points(geometry, material);
+            scene.add(particleSystem);
+
+            // Update stats
+            document.getElementById('stat-particles').textContent = count;
+        }
+
+        createParticles();
+
+        // =============================
+        //  AMBIENT ELEMENTS
+        // =============================
+        // Faint inner glow sphere
+        const glowGeo = new THREE.SphereGeometry(config.sphereRadius * 0.3, 32, 32);
+        const glowMat = new THREE.MeshBasicMaterial({
+            color: 0x06b6d4,
+            transparent: true,
+            opacity: 0.04,
+            blending: THREE.AdditiveBlending,
+        });
+        const glowSphere = new THREE.Mesh(glowGeo, glowMat);
+        scene.add(glowSphere);
+
+        // Subtle ambient light for depth perception
+        scene.add(new THREE.AmbientLight(0x06b6d4, 0.05));
+
+        // =============================
+        //  ANIMATION LOOP
+        // =============================
+        const clock = new THREE.Clock();
+        let frameCount = 0;
+        let fpsTime = 0;
+        let currentFps = 60;
+        const startTime = Date.now();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const elapsed = clock.getElapsedTime();
+            const delta = clock.getDelta();
+
+            // FPS calculation
+            frameCount++;
+            fpsTime += delta || clock.getDelta();
+            if (fpsTime >= 0.5) {
+                currentFps = Math.round(frameCount / fpsTime);
+                frameCount = 0;
+                fpsTime = 0;
+                document.getElementById('fps-display').textContent = `${currentFps} FPS`;
+                document.getElementById('stat-fps').textContent = currentFps;
+            }
+
+            // Update simulation time
+            const simSeconds = Math.floor((Date.now() - startTime) / 1000);
+            const mins = Math.floor(simSeconds / 60);
+            const secs = simSeconds % 60;
+            document.getElementById('stat-time').textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+
+            // Animate particles
+            if (particleSystem && basePositions) {
+                const positions = particleSystem.geometry.attributes.position.array;
+                const count = config.particleCount;
+                const speed = config.floatSpeed;
+                const force = config.antiGravityForce;
+                const radius = config.sphereRadius;
+
+                for (let i = 0; i < count; i++) {
+                    const i3 = i * 3;
+                    const i4 = i * 4;
+
+                    const baseX = basePositions[i3];
+                    const baseY = basePositions[i3 + 1];
+                    const baseZ = basePositions[i3 + 2];
+
+                    // Seed values for this particle
+                    const s0 = particleSeeds[i4];
+                    const s1 = particleSeeds[i4 + 1];
+                    const s2 = particleSeeds[i4 + 2];
+                    const s3 = particleSeeds[i4 + 3];
+
+                    // Organic floating (trig-based breathing oscillation)
+                    const floatX = Math.sin(elapsed * speed * 0.7 + s0) * 0.15
+                                 + Math.cos(elapsed * speed * 1.3 + s1) * 0.08;
+                    const floatY = Math.cos(elapsed * speed * 0.9 + s1) * 0.15
+                                 + Math.sin(elapsed * speed * 1.1 + s2) * 0.1;
+                    const floatZ = Math.sin(elapsed * speed * 1.1 + s2) * 0.12
+                                 + Math.cos(elapsed * speed * 0.6 + s3) * 0.09;
+
+                    // Antigravity repulsion (radial displacement + noise)
+                    let repulsionX = 0, repulsionY = 0, repulsionZ = 0;
+                    if (force > 0) {
+                        // Normalize base position to get radial direction
+                        const dist = Math.sqrt(baseX * baseX + baseY * baseY + baseZ * baseZ) || 1;
+                        const nx = baseX / dist;
+                        const ny = baseY / dist;
+                        const nz = baseZ / dist;
+
+                        // Chaotic displacement using multiple sine waves
+                        const chaos = Math.sin(elapsed * 2.3 + s0 * 3) * Math.cos(elapsed * 1.7 + s1 * 2)
+                                    + Math.sin(elapsed * 3.1 + s2 * 4) * 0.5;
+
+                        const repulsionMag = force * 0.3 * (1 + chaos * 0.6);
+
+                        repulsionX = nx * repulsionMag + Math.sin(elapsed * 1.5 + s3 * 5) * force * 0.08;
+                        repulsionY = ny * repulsionMag + Math.cos(elapsed * 1.8 + s0 * 4) * force * 0.08;
+                        repulsionZ = nz * repulsionMag + Math.sin(elapsed * 2.1 + s1 * 3) * force * 0.08;
+                    }
+
+                    positions[i3]     = baseX + floatX + repulsionX;
+                    positions[i3 + 1] = baseY + floatY + repulsionY;
+                    positions[i3 + 2] = baseZ + floatZ + repulsionZ;
+                }
+
+                particleSystem.geometry.attributes.position.needsUpdate = true;
+            }
+
+            // Slow rotation of the whole particle system
+            if (particleSystem) {
+                particleSystem.rotation.y += 0.0008;
+            }
+
+            // Glow sphere breathing
+            glowSphere.scale.setScalar(1 + Math.sin(elapsed * 0.5) * 0.15);
+            glowMat.opacity = 0.03 + Math.sin(elapsed * 0.7) * 0.015;
+
+            controls.update();
+            composer.render();
+        }
+
+        animate();
+
+        // Fade out hint after 4 seconds
+        setTimeout(() => {
+            const hint = document.getElementById('hint');
+            if (hint) hint.style.opacity = '0';
+        }, 4000);
+
+        // =============================
+        //  CONTROLS BINDING
+        // =============================
+        const ctrlCount = document.getElementById('ctrl-count');
+        const ctrlRadius = document.getElementById('ctrl-radius');
+        const ctrlSpeed = document.getElementById('ctrl-speed');
+        const ctrlForce = document.getElementById('ctrl-force');
+
+        const valCount = document.getElementById('val-count');
+        const valRadius = document.getElementById('val-radius');
+        const valSpeed = document.getElementById('val-speed');
+        const valForce = document.getElementById('val-force');
+
+        ctrlCount.addEventListener('input', () => {
+            config.particleCount = parseInt(ctrlCount.value);
+            valCount.textContent = config.particleCount;
+            createParticles();
+        });
+
+        ctrlRadius.addEventListener('input', () => {
+            config.sphereRadius = parseFloat(ctrlRadius.value);
+            valRadius.textContent = config.sphereRadius.toFixed(1);
+            // Update base positions without full recreation
+            basePositions = generateFibonacciSphere(config.particleCount, config.sphereRadius);
+            // Update glow sphere
+            glowSphere.geometry.dispose();
+            glowSphere.geometry = new THREE.SphereGeometry(config.sphereRadius * 0.3, 32, 32);
+        });
+
+        ctrlSpeed.addEventListener('input', () => {
+            config.floatSpeed = parseFloat(ctrlSpeed.value);
+            valSpeed.textContent = config.floatSpeed.toFixed(2);
+        });
+
+        ctrlForce.addEventListener('input', () => {
+            config.antiGravityForce = parseFloat(ctrlForce.value);
+            valForce.textContent = config.antiGravityForce.toFixed(2);
+        });
+
+        // =============================
+        //  PRESETS
+        // =============================
+        window.applyPreset = function(name) {
+            const presets = {
+                calm:   { count: 1500, radius: 6,  speed: 0.2,  force: 0.3 },
+                storm:  { count: 3500, radius: 4,  speed: 2.5,  force: 4.5 },
+                nebula: { count: 4000, radius: 9,  speed: 0.4,  force: 0.8 },
+                pulse:  { count: 2500, radius: 5,  speed: 1.5,  force: 2.0 },
+            };
+
+            const p = presets[name];
+            if (!p) return;
+
+            // Animate slider values
+            ctrlCount.value = p.count;
+            ctrlRadius.value = p.radius;
+            ctrlSpeed.value = p.speed;
+            ctrlForce.value = p.force;
+
+            config.particleCount = p.count;
+            config.sphereRadius = p.radius;
+            config.floatSpeed = p.speed;
+            config.antiGravityForce = p.force;
+
+            valCount.textContent = p.count;
+            valRadius.textContent = p.radius.toFixed(1);
+            valSpeed.textContent = p.speed.toFixed(2);
+            valForce.textContent = p.force.toFixed(2);
+
+            createParticles();
+
+            // Update glow sphere
+            glowSphere.geometry.dispose();
+            glowSphere.geometry = new THREE.SphereGeometry(config.sphereRadius * 0.3, 32, 32);
+        };
+
+        // =============================
+        //  RESIZE HANDLER
+        // =============================
+        window.addEventListener('resize', () => {
+            const w = container.clientWidth;
+            const h = container.clientHeight;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+            composer.setSize(w, h);
+            bloomPass.resolution.set(w, h);
+        });
+
+    </script>
+
+</body>
+</html>
